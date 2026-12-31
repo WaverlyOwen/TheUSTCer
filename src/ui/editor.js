@@ -26,8 +26,8 @@ import { CLOSE_ICON } from './icons.js';
 
 const FORMAT_VERSION = 1;
 // 「检查可解」的求解时限：Worker 内 DFS + 随机重启 + 评级共用
-const SOLVER_BUDGET_MS = 10000;   // 求解预算：随机重启无固定先导后，给无解树留足一次完整穷尽的时间
-const RATE_BUDGET_MS = 8000;   // 难度评级单独计时：全树枚举比求解贵得多
+const SOLVER_BUDGET_MS = 10000;
+const RATE_BUDGET_MS = 8000;
 
 // 书院四色类型码（7-10）；自定义色走 20+palette 下标。
 // 颜色与书院对应：橙=光启·仲英（少年班），蓝=冲之（数学/工程/管理），
@@ -50,8 +50,7 @@ function cloneSign(sign) {
 
 // 题目编辑器：全屏覆盖层。点格子改类型/字/邻边路名，「画答案」复用 Path 输入。
 // 「检查可解」只判可解性（Worker 内限时，求解后不再自动评级），没画答案时把求得的解
-// 填进答案；「难度评级」独立按钮按需触发（ratePuzzle 迭代加深求最短解并统计搜索空间，
-// 通常比求解贵一两个数量级，故拆开）；不检查也能保存（无答案题永远 WA，符合设定）。
+// 填进答案；「难度评级」独立按钮用多个随机种子估计搜索代价，不检查也能保存。
 export function openEditor({ record = null, onSave, onShare, onPlay, onClose }) {
     // ===== 编辑状态 =====
     let w = record?.w ?? 6;
@@ -303,22 +302,21 @@ export function openEditor({ record = null, onSave, onShare, onPlay, onClose }) 
         updateRateButton();
     }
 
-    // 难度评级（与求解解耦）：ratePuzzle 迭代加深求最短解，难度分 = lg(搜索空间)。
-    // 独立按钮触发，避免"检查可解"被全树枚举拖慢；改图/重新求解会使结果作废。
+    // 独立采样搜索代价；改图/重新求解会使结果作废。
     async function runRating() {
         if (rateBusy || solverBusy || !solveOk || !sign) {
             return;
         }
         setRateBusy(true);
-        ratingText = `评级中：求最短解并统计搜索空间，最多约 ${RATE_BUDGET_MS / 1000} 秒…`;
+        ratingText = `评级中：采样随机搜索，最多约 ${RATE_BUDGET_MS / 1000} 秒…`;
         updateHint();
         try {
             const result = await ratePuzzleAsync(currentPuzzle(), { timeBudgetMs: RATE_BUDGET_MS });
             if (result.status === 'solved') {
-                ratingText = `难度 ${result.difficulty.toFixed(1)}（${difficultyLabel(result.difficulty)}）· 最短 ${result.moves.length} 步`;
+                ratingText = `估计难度 ${result.difficulty.toFixed(1)}（${difficultyLabel(result.difficulty)}）· ${result.solvedSamples}/${result.samples} 次采样解出`;
             } else if (result.status === 'budget') {
                 ratingText = result.difficulty !== null
-                    ? `评级未完成：难度 ≥ ${result.difficulty.toFixed(1)}（预算不足，可稍后再点一次重试）`
+                    ? `评级未完成：估计难度 ≥ ${result.difficulty.toFixed(1)}（达到搜索预算）`
                     : '评级未完成（预算不足）';
             } else {
                 ratingText = '评级异常：求解器认为当前题面无解？';
@@ -344,7 +342,7 @@ export function openEditor({ record = null, onSave, onShare, onPlay, onClose }) 
         try {
             const result = await analyzePuzzleAsync(currentPuzzle(), { timeBudgetMs: SOLVER_BUDGET_MS, rate: false });   // 只判可解性；评级走独立按钮
             if (result.status === 'solved') {
-                const parts = [`有解 · ${result.shortest ? '最短' : '找到'} ${result.moves.length} 步`];
+                const parts = [`有解 · 找到 ${result.moves.length} 步的路径`];
                 if (result.difficulty !== null) {
                     parts.push(`难度 ${result.difficultyIsBound ? '≥ ' : ''}${result.difficulty.toFixed(1)}（${difficultyLabel(result.difficulty)}）`);
                 }

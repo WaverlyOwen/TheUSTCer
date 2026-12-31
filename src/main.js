@@ -968,7 +968,7 @@ async function startGame() {
         const target = puzzle;
         showToast('No Answer — 正在求解…', { duration: 1500 });
         try {
-            const result = await analyzePuzzleAsync(target, { timeBudgetMs: HINT_SOLVER_BUDGET_MS });
+            const result = await analyzePuzzleAsync(target, { timeBudgetMs: HINT_SOLVER_BUDGET_MS, rate: false });
             if (target !== puzzle) {
                 return;
             }
