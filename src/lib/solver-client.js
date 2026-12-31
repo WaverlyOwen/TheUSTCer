@@ -2,7 +2,7 @@
 
 import { analyzePuzzle, ratePuzzle } from '../core/solver.js';
 
-// 在 Worker 里跑求解/评级；环境没有 Worker 时退回主线程同步求解。
+// 在 Worker 里跑求解/评级；环境没有 Worker 时退回本地求解。
 // 每次调用新建一个 Worker，结束即 terminate，超时也能干净收尾。
 // task: 'analyze'（求解，rate=false 只判可解不评级）| 'rate'（难度评级）
 function runInWorker(task, puzzle, { timeBudgetMs = 3000, rate = true } = {}) {
@@ -54,12 +54,12 @@ function runInWorker(task, puzzle, { timeBudgetMs = 3000, rate = true } = {}) {
 }
 
 // 求解（含可解性判定）。默认与历史行为一致：求解后顺手做难度评级；
-// 传 { rate: false } 时只求解不评级（评级通常比求解贵两个数量级，建议拆开触发）。
+// 传 { rate: false } 时只求解不评级。
 export function analyzePuzzleAsync(puzzle, options = {}) {
     return runInWorker('analyze', puzzle, options);
 }
 
-// 难度评级：ratePuzzle 的 Worker 版（迭代加深求最短解，难度分 = lg 搜索空间）。
+// 难度评级：ratePuzzle 的 Worker 版（多随机种子采样）。
 export function ratePuzzleAsync(puzzle, { timeBudgetMs = 8000 } = {}) {
     return runInWorker('rate', puzzle, { timeBudgetMs });
 }
